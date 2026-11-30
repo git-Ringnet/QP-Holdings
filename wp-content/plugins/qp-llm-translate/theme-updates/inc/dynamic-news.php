@@ -1663,6 +1663,11 @@ function qp_holdings_render_news_by_category(): void
 								?>
 								<div class="news-cat-side-stack swiper news-swiper" data-news-swiper>
 									<div class="swiper-wrapper">
+										<?php if ($featured instanceof WP_Post && !qp_holdings_news_is_category_view()): ?>
+											<?php // Điện thoại: tin nổi bật là thẻ đầu trong thẻ trượt (thẻ lớn bị ẩn); máy tính: ẩn thẻ này. ?>
+											<div class="swiper-slide qp-featured-slide"><?php echo qp_holdings_figma_horizontal_card($featured); // phpcs:ignore ?>
+											</div>
+										<?php endif; ?>
 										<?php foreach ($all_cards as $p): ?>
 											<div class="swiper-slide"><?php echo qp_holdings_figma_horizontal_card($p); // phpcs:ignore ?>
 											</div>
