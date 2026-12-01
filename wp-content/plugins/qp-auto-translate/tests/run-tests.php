@@ -638,6 +638,31 @@ $created[] = $f_m8['zh'] ?? 0;
 $other = QPAT_Queue::instance()->status_jobs( $m8 );
 qpat_check( 'toast on an edit screen lists only that post', $other && array( $m8 ) === array_values( array_unique( array_column( $other, 'post_id' ) ) ) );
 
+// ---------------------------------------------------------------- khung "Tối ưu SEO" của theme
+$seo = wp_insert_post( array( 'post_type' => 'qp_news', 'post_status' => 'draft', 'post_title' => 'QPAT SEO', 'post_content' => 'Nội dung SEO.' ) );
+$created[] = $seo;
+update_post_meta( $seo, '_qp_seo_title', 'Tiêu đề SEO tiếng Việt' );
+update_post_meta( $seo, '_qp_seo_description', 'Mô tả meta tiếng Việt' );
+update_post_meta( $seo, '_qp_seo_keywords', 'bất động sản, nhà ở' );
+qpat_check( 'seo: fields collected for translation', isset( QPAT_Sync::collect_fields( get_post( $seo ) )['_qp_seo_description'] ) );
+QPAT_Queue::instance()->enqueue_post( $seo, false );
+$run_jobs( $seo );
+$f_seo     = QPAT_Sync::family( $seo );
+$created[] = $f_seo['en'] ?? 0;
+$created[] = $f_seo['zh'] ?? 0;
+$en_seo    = (int) ( $f_seo['en'] ?? 0 );
+$zh_seo    = (int) ( $f_seo['zh'] ?? 0 );
+qpat_check( 'seo: EN title translated (not copied VI)', '[EN]Tiêu đề SEO tiếng Việt' === get_post_meta( $en_seo, '_qp_seo_title', true ) );
+qpat_check( 'seo: EN description translated', '[EN]Mô tả meta tiếng Việt' === get_post_meta( $en_seo, '_qp_seo_description', true ) );
+qpat_check( 'seo: ZH keywords translated', '[中文]bất động sản, nhà ở' === get_post_meta( $zh_seo, '_qp_seo_keywords', true ) );
+update_post_meta( $seo, '_qp_seo_description', 'Mô tả meta đã sửa' );
+QPAT_Sync::sync_shared( get_post( $seo ) );
+qpat_check( 'seo: saving VI does not copy VI text onto EN', '[EN]Mô tả meta tiếng Việt' === get_post_meta( $en_seo, '_qp_seo_description', true ) );
+QPAT_Queue::instance()->enqueue_post( $seo, false );
+$run_jobs( $seo );
+qpat_check( 'seo: update re-translates the changed description', '[EN]Mô tả meta đã sửa' === get_post_meta( $en_seo, '_qp_seo_description', true ) );
+qpat_check( 'seo: unchanged title kept', '[EN]Tiêu đề SEO tiếng Việt' === get_post_meta( $en_seo, '_qp_seo_title', true ) );
+
 // ---------------------------------------------------------------- dọn dẹp
 foreach ( array_filter( $created ) as $pid ) {
 	$wpdb->delete( $jobs_table, array( 'source_post_id' => $pid ) );

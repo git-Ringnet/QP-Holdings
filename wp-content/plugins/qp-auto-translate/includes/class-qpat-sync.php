@@ -92,13 +92,28 @@ final class QPAT_Sync {
 	private static function meta_keys_for( string $post_type ): array {
 		switch ( $post_type ) {
 			case 'qp_job':
-				return self::job_meta_keys();
+				$keys = self::job_meta_keys();
+				break;
 			case 'qp_news':
-				return self::news_meta_keys();
+				$keys = self::news_meta_keys();
+				break;
 			case 'qp_project':
-				return self::project_meta_keys();
+				$keys = self::project_meta_keys();
+				break;
+			default:
+				$keys = array();
 		}
-		return array();
+		return array_merge( $keys, self::seo_meta_keys() );
+	}
+
+	/**
+	 * Khung "Tối ưu SEO" của theme (tiêu đề SEO, mô tả meta, từ khoá): dịch sang EN/ZH như các trường khác.
+	 * Trước đây các trường này bị chép nguyên tiếng Việt sang bản EN/ZH.
+	 *
+	 * @return string[]
+	 */
+	public static function seo_meta_keys(): array {
+		return array( '_qp_seo_title', '_qp_seo_description', '_qp_seo_keywords' );
 	}
 
 	/**
@@ -120,6 +135,12 @@ final class QPAT_Sync {
 				$val = (string) get_post_meta( (int) $post->ID, 'doc_files_' . $i . '_title', true );
 				if ( '' !== trim( $val ) ) {
 					$fields[ 'doc_files_' . $i . '_title' ] = $val;
+				}
+			}
+			foreach ( self::seo_meta_keys() as $meta_key ) {
+				$value = get_post_meta( (int) $post->ID, $meta_key, true );
+				if ( is_string( $value ) && '' !== trim( $value ) ) {
+					$fields[ $meta_key ] = $value;
 				}
 			}
 			return $fields;
@@ -442,7 +463,7 @@ final class QPAT_Sync {
 	private static function apply_translated_meta( int $target_id, string $post_type, array $translated ): void {
 		if ( 'qp_investor_doc' === $post_type ) {
 			foreach ( $translated as $key => $value ) {
-				if ( preg_match( '/^doc_files_\d+_title$/', (string) $key ) && '' !== trim( (string) $value ) ) {
+				if ( ( preg_match( '/^doc_files_\d+_title$/', (string) $key ) || in_array( (string) $key, self::seo_meta_keys(), true ) ) && '' !== trim( (string) $value ) ) {
 					update_post_meta( $target_id, $key, $value );
 				}
 			}
