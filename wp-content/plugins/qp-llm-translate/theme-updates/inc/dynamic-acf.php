@@ -222,13 +222,6 @@ function qp_holdings_register_acf_groups(): void {
 					'instructions'  => 'Ví dụ: 1.800 tỷ đồng. Hiển thị ở ô "Tổng vốn đầu tư dự kiến" trong khối thông tin dự án.',
 				),
 				array(
-					'key'           => 'field_qp_project_highlights',
-					'label'         => 'Điểm nổi bật (cũ, dạng danh sách)',
-					'name'          => 'highlights',
-					'type'          => 'textarea',
-					'instructions'  => 'Mỗi dòng = 1 điểm. Chỉ dùng làm dự phòng khi chưa nhập "Điểm nổi bật (hero)" bên dưới.',
-				),
-				array(
 					'key'           => 'field_qp_project_hero_heading',
 					'label'         => 'Tiêu đề khối điểm nổi bật (hero)',
 					'name'          => 'hero_heading',

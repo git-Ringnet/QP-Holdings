@@ -34,8 +34,6 @@ while ( have_posts() ) :
 	$developer   = $_pt( 'developer',   (string) qp_holdings_acf_or_meta( $post_id, 'developer', 'developer' ) );
 	$completion  = $_pt( 'completion',  (string) qp_holdings_acf_or_meta( $post_id, 'completion_year', 'completion_year' ) );
 	$handover    = $_pt( 'handover',    (string) qp_holdings_acf_or_meta( $post_id, 'handover', 'handover' ) );
-	$_raw_hl     = (string) qp_holdings_acf_or_meta( $post_id, 'highlights', 'highlights' );
-	$highlights  = $_pt( 'highlights',  $_raw_hl );
 	$display_title = $_pt( 'display_title', (string) qp_holdings_acf_or_meta( $post_id, 'display_title', 'display_title' ) );
 	if ( '' === trim( $display_title ) ) {
 		$upper_title    = function_exists( 'mb_strtoupper' ) ? mb_strtoupper( $title ) : strtoupper( $title );
@@ -49,7 +47,7 @@ while ( have_posts() ) :
 	$gallery     = qp_holdings_acf_or_meta( $post_id, 'gallery', 'gallery' );
 	$qp_assets   = get_template_directory_uri() . '/assets/site';
 
-	// Hero highlights (new design): repeater preferred, textarea fallback.
+	// Hero highlights: only use the structured "Điểm nổi bật (hero)" rows.
 	$hero_heading = $_pt( 'hero_heading', (string) qp_holdings_acf_or_meta( $post_id, 'hero_heading', 'hero_heading' ) );
 	if ( '' === trim( $hero_heading ) ) {
 		$hero_heading = qp_holdings_t( 'project_hero_default_heading' );
@@ -130,7 +128,7 @@ while ( have_posts() ) :
 	}
 	?>
 
-	<?php if ( $hero_highlights || $hero_image_url || trim( (string) $highlights ) !== '' ) : ?>
+	<?php if ( $hero_highlights || $hero_image_url ) : ?>
 	<section class="qp-project-hero-block" aria-label="<?php echo esc_attr( wp_strip_all_tags( $hero_heading ) ); ?>">
 		<div class="container">
 			<div class="qp-project-hero-block__inner">
@@ -141,7 +139,7 @@ while ( have_posts() ) :
 				<?php endif; ?>
 				<div class="qp-project-hero-block__content">
 					<?php if ( trim( (string) $hero_heading ) !== '' ) : ?>
-						<?php $hero_heading_html = implode( '<br>', array_map( 'esc_html', preg_split( '/\R/', $hero_heading ) ) ); ?>
+						<?php $hero_heading_html = implode( '<br>', array_map( 'esc_html', preg_split( '/\R/u', $hero_heading ) ?: array() ) ); ?>
 						<h2 class="qp-project-hero-block__heading reveal"><?php echo $hero_heading_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></h2>
 					<?php endif; ?>
 
@@ -161,36 +159,17 @@ while ( have_posts() ) :
 								</div>
 							<?php endforeach; ?>
 						</div>
-					<?php else : ?>
-						<?php
-						$lines = array_filter( array_map( 'trim', explode( "\n", (string) $highlights ) ) );
-						$fallback_short_description = trim( wp_strip_all_tags( get_the_excerpt( $post_id ) ) );
-						if ( '' === $fallback_short_description ) {
-							$fallback_short_description = trim( (string) $subtitle );
-						}
-						if ( $lines ) :
-							?>
-							<div class="qp-project-hero-block__list">
-								<?php foreach ( $lines as $i => $line ) : ?>
-									<div class="qp-project-hl reveal">
-										<span class="qp-project-hl__num"><?php echo esc_html( sprintf( '%02d', $i + 1 ) ); ?></span>
-										<div class="qp-project-hl__text">
-											<h3 class="qp-project-hl__title"><?php echo esc_html( $line ); ?></h3>
-											<?php if ( '' !== $fallback_short_description ) : ?>
-												<p class="qp-project-hl__body"><?php echo esc_html( $fallback_short_description ); ?></p>
-											<?php endif; ?>
-										</div>
-									</div>
-								<?php endforeach; ?>
-							</div>
-							<?php
-						endif;
-						?>
 					<?php endif; ?>
 
-					<?php $cta_url = '' !== trim( $hero_cta_url ) ? $hero_cta_url : '#consult-form'; ?>
+					<?php
+					$cta_url   = '' !== trim( $hero_cta_url ) ? $hero_cta_url : '#consult-form';
+					$cta_label = trim( $hero_cta_label );
+					if ( '' === $cta_label || 'Xem chi tiết dự án' === $cta_label ) {
+						$cta_label = qp_holdings_t( 'view_project_detail' );
+					}
+					?>
 					<a class="qp-project-hero-block__cta" href="<?php echo esc_url( $cta_url ); ?>">
-						<span><?php echo esc_html( $hero_cta_label ?: qp_holdings_t( 'view_project_detail' ) ); ?></span>
+						<span><?php echo esc_html( $cta_label ); ?></span>
 						<img src="<?php echo esc_url( $qp_assets . '/project-card-arrow.svg' ); ?>" alt="" width="24" height="24" aria-hidden="true">
 					</a>
 				</div>

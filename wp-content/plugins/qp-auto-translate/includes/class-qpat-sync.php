@@ -85,6 +85,7 @@ final class QPAT_Sync {
 			'handover',
 			'highlights',
 			'hero_heading',
+			'hero_cta_label',
 		);
 	}
 
@@ -150,6 +151,18 @@ final class QPAT_Sync {
 			$value = get_post_meta( (int) $post->ID, $meta_key, true );
 			if ( is_string( $value ) && '' !== trim( $value ) ) {
 				$fields[ $meta_key ] = $value;
+			}
+		}
+		if ( 'qp_project' === $post->post_type ) {
+			$hl_count = (int) get_post_meta( (int) $post->ID, 'hero_highlights', true );
+			for ( $i = 0; $i < $hl_count; $i++ ) {
+				foreach ( array( 'highlight_title', 'highlight_short_description', 'highlight_body' ) as $sub ) {
+					$k   = 'hero_highlights_' . $i . '_' . $sub;
+					$val = (string) get_post_meta( (int) $post->ID, $k, true );
+					if ( '' !== trim( $val ) ) {
+						$fields[ $k ] = $val;
+					}
+				}
 			}
 		}
 		if ( 'qp_job' === $post->post_type ) {
@@ -418,6 +431,13 @@ final class QPAT_Sync {
 			for ( $i = 0; $i < $count; $i++ ) {
 				$keys[] = 'doc_files_' . $i . '_title';
 			}
+		} elseif ( 'qp_project' === $source->post_type ) {
+			$count = (int) get_post_meta( (int) $source->ID, 'hero_highlights', true );
+			for ( $i = 0; $i < $count; $i++ ) {
+				foreach ( array( 'highlight_title', 'highlight_short_description', 'highlight_body' ) as $sub ) {
+					$keys[] = 'hero_highlights_' . $i . '_' . $sub;
+				}
+			}
 		}
 		return $keys;
 	}
@@ -474,6 +494,13 @@ final class QPAT_Sync {
 				update_post_meta( $target_id, $meta_key, $translated[ $meta_key ] );
 			}
 		}
+		if ( 'qp_project' === $post_type ) {
+			foreach ( $translated as $key => $value ) {
+				if ( preg_match( '/^hero_highlights_\d+_(highlight_title|highlight_short_description|highlight_body)$/', (string) $key ) && is_string( $value ) && '' !== trim( $value ) ) {
+					update_post_meta( $target_id, $key, $value );
+				}
+			}
+		}
 	}
 
 	private static function copy_terms( int $source_id, int $target_id, string $post_type, string $lang ): void {
@@ -522,6 +549,18 @@ final class QPAT_Sync {
 			delete_post_meta( $target_id, $key );
 			foreach ( (array) $values as $value ) {
 				add_post_meta( $target_id, $key, maybe_unserialize( $value ) );
+			}
+		}
+		if ( 'qp_project' === get_post_type( $source_id ) ) {
+			$src_count = (int) get_post_meta( $source_id, 'hero_highlights', true );
+			$tgt_count = (int) get_post_meta( $target_id, 'hero_highlights', true );
+			if ( 0 === $src_count ) {
+				delete_post_meta( $target_id, 'hero_highlights' );
+			}
+			for ( $i = $src_count; $i < $tgt_count; $i++ ) {
+				foreach ( array( 'highlight_title', 'highlight_short_description', 'highlight_body' ) as $sub ) {
+					delete_post_meta( $target_id, 'hero_highlights_' . $i . '_' . $sub );
+				}
 			}
 		}
 	}

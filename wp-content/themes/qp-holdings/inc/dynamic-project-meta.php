@@ -337,7 +337,7 @@ function qp_holdings_render_project_highlights_metabox( WP_Post $post ): void {
 		.qp-phx-remove:hover{background:#b32d2e;color:#fff;border-color:#b32d2e}
 		.qp-phx-empty{color:#646970;font-style:italic;margin:0 0 12px}
 	</style>
-	<p class="qp-phx-help">Mỗi mục gồm tiêu đề + mô tả. Số thứ tự (01, 02…) tự sinh theo vị trí. Tối đa khuyến nghị 4 mục. Để trống toàn bộ sẽ dùng phần “Điểm nổi bật (cũ)” làm dự phòng.</p>
+	<p class="qp-phx-help">Mỗi mục gồm tiêu đề + mô tả. Số thứ tự (01, 02…) tự sinh theo vị trí. Tối đa khuyến nghị 4 mục. Để trống toàn bộ thì các đầu mục sẽ không hiển thị.</p>
 	<div id="qp-phx-list">
 		<?php
 		if ( empty( $rows ) ) {
@@ -457,6 +457,70 @@ function qp_holdings_save_project_highlights_metabox( int $post_id ): void {
 	}
 }
 add_action( 'save_post_qp_project', 'qp_holdings_save_project_highlights_metabox' );
+
+/**
+ * One-time, idempotent migration: copy legacy `highlights` textarea lines into
+ * the structured `hero_highlights` meta box for any project that has not yet
+ * populated `hero_highlights`.
+ */
+function qp_holdings_maybe_migrate_legacy_project_highlights(): void {
+	if ( get_option( 'qp_holdings_migrated_hero_highlights_v1' ) ) {
+		return;
+	}
+
+	$projects = get_posts(
+		array(
+			'post_type'        => 'qp_project',
+			'post_status'      => 'any',
+			'posts_per_page'   => -1,
+			'lang'             => '',
+			'suppress_filters' => true,
+		)
+	);
+
+	foreach ( $projects as $project ) {
+		if ( ! $project instanceof WP_Post ) {
+			continue;
+		}
+		$post_id = (int) $project->ID;
+		if ( (int) get_post_meta( $post_id, 'hero_highlights', true ) > 0 ) {
+			continue;
+		}
+
+		$raw_highlights = trim( (string) get_post_meta( $post_id, 'highlights', true ) );
+		if ( '' === $raw_highlights ) {
+			continue;
+		}
+
+		$lines = array_values(
+			array_filter(
+				array_map( 'trim', preg_split( '/\R/u', $raw_highlights ) ?: array() ),
+				static function ( string $line ): bool {
+					return '' !== $line;
+				}
+			)
+		);
+		if ( ! $lines ) {
+			continue;
+		}
+
+		$short_desc = trim( wp_strip_all_tags( (string) $project->post_excerpt ) );
+		if ( '' === $short_desc ) {
+			$short_desc = trim( (string) get_post_meta( $post_id, 'subtitle', true ) );
+		}
+
+		foreach ( $lines as $i => $line ) {
+			$prefix = 'hero_highlights_' . $i . '_';
+			update_post_meta( $post_id, $prefix . 'highlight_title', $line );
+			update_post_meta( $post_id, $prefix . 'highlight_short_description', $short_desc );
+			update_post_meta( $post_id, $prefix . 'highlight_body', '' );
+		}
+		update_post_meta( $post_id, 'hero_highlights', count( $lines ) );
+	}
+
+	update_option( 'qp_holdings_migrated_hero_highlights_v1', 1, true );
+}
+add_action( 'init', 'qp_holdings_maybe_migrate_legacy_project_highlights', 20 );
 
 
 

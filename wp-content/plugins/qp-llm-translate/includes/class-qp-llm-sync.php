@@ -57,7 +57,17 @@ final class QP_LLM_Sync {
 			'handover',
 			'highlights',
 			'hero_heading',
+			'hero_cta_label',
 		);
+	}
+
+	/**
+	 * Khung "Tối ưu SEO" của theme (tiêu đề SEO, mô tả meta, từ khoá).
+	 *
+	 * @return string[]
+	 */
+	public static function seo_meta_keys(): array {
+		return array( '_qp_seo_title', '_qp_seo_description', '_qp_seo_keywords' );
 	}
 
 
@@ -72,6 +82,12 @@ final class QP_LLM_Sync {
 			'excerpt' => (string) $post->post_excerpt,
 			'content' => (string) $post->post_content,
 		);
+		foreach ( self::seo_meta_keys() as $seo_key ) {
+			$seo_val = get_post_meta( (int) $post->ID, $seo_key, true );
+			if ( is_string( $seo_val ) && '' !== trim( $seo_val ) ) {
+				$fields[ $seo_key ] = $seo_val;
+			}
+		}
 		if ( 'qp_job' === $post->post_type ) {
 			$meta_keys = self::job_meta_keys();
 		} elseif ( 'qp_news' === $post->post_type ) {
@@ -97,6 +113,18 @@ final class QP_LLM_Sync {
 				$fields[ $meta_key ] = $value;
 			}
 		}
+		if ( 'qp_project' === $post->post_type ) {
+			$hl_count = (int) get_post_meta( (int) $post->ID, 'hero_highlights', true );
+			for ( $i = 0; $i < $hl_count; $i++ ) {
+				foreach ( array( 'highlight_title', 'highlight_short_description', 'highlight_body' ) as $sub ) {
+					$k   = 'hero_highlights_' . $i . '_' . $sub;
+					$val = (string) get_post_meta( (int) $post->ID, $k, true );
+					if ( '' !== trim( $val ) ) {
+						$fields[ $k ] = $val;
+					}
+				}
+			}
+		}
 		if ( 'qp_job' === $post->post_type ) {
 			if ( ! empty( $fields['job_display_title'] ) ) {
 				$fields['title'] = $fields['job_display_title'];
@@ -114,6 +142,11 @@ final class QP_LLM_Sync {
 	 * @param array<string, string> $translated
 	 */
 	public static function apply_translated_meta( int $target_id, array $translated ): void {
+		foreach ( self::seo_meta_keys() as $seo_key ) {
+			if ( isset( $translated[ $seo_key ] ) && is_string( $translated[ $seo_key ] ) && '' !== trim( $translated[ $seo_key ] ) ) {
+				update_post_meta( $target_id, $seo_key, $translated[ $seo_key ] );
+			}
+		}
 		$post_type = get_post_type( $target_id );
 		if ( 'qp_job' === $post_type ) {
 			$meta_keys = self::job_meta_keys();
@@ -138,6 +171,13 @@ final class QP_LLM_Sync {
 				continue;
 			}
 			update_post_meta( $target_id, $meta_key, $translated[ $meta_key ] );
+		}
+		if ( 'qp_project' === $post_type ) {
+			foreach ( $translated as $key => $value ) {
+				if ( preg_match( '/^hero_highlights_\d+_(highlight_title|highlight_short_description|highlight_body)$/', (string) $key ) && is_string( $value ) && '' !== trim( $value ) ) {
+					update_post_meta( $target_id, $key, $value );
+				}
+			}
 		}
 	}
 
@@ -315,6 +355,15 @@ final class QP_LLM_Sync {
 			'_edit_lock',
 			'_edit_last',
 		);
+		if ( 'qp_project' === get_post_type( $source_id ) ) {
+			$old_hl = (int) get_post_meta( $target_id, 'hero_highlights', true );
+			for ( $i = 0; $i < $old_hl; $i++ ) {
+				foreach ( array( 'highlight_title', 'highlight_short_description', 'highlight_body' ) as $sub ) {
+					delete_post_meta( $target_id, 'hero_highlights_' . $i . '_' . $sub );
+				}
+			}
+			delete_post_meta( $target_id, 'hero_highlights' );
+		}
 		$all  = get_post_meta( $source_id );
 		foreach ( $all as $key => $values ) {
 			if ( in_array( $key, $skip, true ) ) {
