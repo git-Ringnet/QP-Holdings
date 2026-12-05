@@ -425,22 +425,11 @@ $page_desc = function_exists( 'qp_holdings_t' ) ? qp_holdings_t( 'profile_hero_d
                             <img class="img-mobile" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-61.webp" width="1087" height="1512" alt="Trang 61 Mobile" decoding="async">
                         </div>
                         <div class="back">
-                            <img class="img-desktop" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-62.webp" width="1087" height="1512" alt="Trang 62 Desktop" decoding="async">
-                            <img class="img-mobile" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-62.webp" width="1087" height="1512" alt="Trang 62 Mobile" decoding="async">
+                            <img class="img-desktop" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-62.webp" width="1087" height="1512" alt="Bìa Sau Desktop" decoding="async">
+                            <img class="img-mobile" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-62.webp" width="1087" height="1512" alt="Bìa Sau Mobile" decoding="async">
                         </div>
                     </div>
 
-                    <!-- TRANG 32 -->
-                    <div class="page p32" id="page32">
-                        <div class="front">
-                            <img class="img-desktop" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-63.webp" width="1087" height="1512" alt="Trang 63 Desktop" decoding="async">
-                            <img class="img-mobile" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-63.webp" width="1087" height="1512" alt="Trang 63 Mobile" decoding="async">
-                        </div>
-                        <div class="back">
-                            <img class="img-desktop" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-64.webp" width="1087" height="1512" alt="Bìa Sau Desktop" decoding="async">
-                            <img class="img-mobile" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="<?php echo esc_url( get_template_directory_uri() ); ?>/hinh/QP_Profile_Trang-64.webp" width="1087" height="1512" alt="Bìa Sau Mobile" decoding="async">
-                        </div>
-                    </div>
 
                 </div>
             </div>
@@ -936,8 +925,7 @@ $page_desc = function_exists( 'qp_holdings_t' ) ? qp_holdings_t( 'profile_hero_d
                 document.getElementById('page28'),
                 document.getElementById('page29'),
                 document.getElementById('page30'),
-                document.getElementById('page31'),
-                document.getElementById('page32')
+                document.getElementById('page31')
             ];
 
             const QP_IMG_V = '<?php
