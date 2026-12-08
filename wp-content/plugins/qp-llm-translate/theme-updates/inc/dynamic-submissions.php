@@ -1147,3 +1147,91 @@ function qp_holdings_submission_row_actions( array $actions, WP_Post $post ): ar
 	return $actions;
 }
 add_filter( 'post_row_actions', 'qp_holdings_submission_row_actions', 10, 2 );
+
+/**
+ * Làm mới mã bảo mật (nonce) của các form công khai trước khi gửi.
+ *
+ * Trang được LiteSpeed Cache lưu nhiều ngày nên mã nonce in sẵn trong form có thể đã hết hạn
+ * (WordPress chỉ chấp nhận nonce trong 12–24 giờ) → người dùng gửi form bị báo lỗi.
+ * Khi khách bắt đầu điền form, trình duyệt lấy mã mới qua admin-ajax.php (không bị cache).
+ */
+function qp_holdings_fresh_nonce_action( $field, $id ) {
+	switch ( $field ) {
+		case 'qp_contact_nonce':
+			return 'qp_contact_form';
+		case 'qp_newsletter_nonce':
+			return 'qp_newsletter_form';
+		case 'qp_consult_nonce':
+			return $id > 0 && 'qp_project' === get_post_type( $id ) ? 'qp_consult_form_' . $id : '';
+		case 'qp_job_application_nonce':
+			return $id > 0 && 'qp_job' === get_post_type( $id ) ? 'qp_job_application_' . $id : '';
+	}
+	return '';
+}
+
+function qp_holdings_ajax_fresh_nonce() {
+	nocache_headers();
+	$field  = isset( $_POST['form'] ) ? sanitize_key( wp_unslash( $_POST['form'] ) ) : '';
+	$id     = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
+	$action = qp_holdings_fresh_nonce_action( $field, $id );
+	if ( '' === $action ) {
+		wp_send_json_error( null, 400 );
+	}
+	wp_send_json_success( array( 'nonce' => wp_create_nonce( $action ) ) );
+}
+add_action( 'wp_ajax_qp_fresh_nonce', 'qp_holdings_ajax_fresh_nonce' );
+add_action( 'wp_ajax_nopriv_qp_fresh_nonce', 'qp_holdings_ajax_fresh_nonce' );
+
+function qp_holdings_fresh_nonce_script() {
+	if ( is_admin() ) {
+		return;
+	}
+	?>
+<script>
+(function () {
+	if (!window.fetch || !window.FormData) { return; }
+	var url = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+	var fields = ['qp_contact_nonce', 'qp_newsletter_nonce', 'qp_consult_nonce', 'qp_job_application_nonce'];
+	function nonceInput(form) {
+		if (!form || form.tagName !== 'FORM') { return null; }
+		for (var i = 0; i < fields.length; i++) {
+			var el = form.querySelector('input[name="' + fields[i] + '"]');
+			if (el) { return el; }
+		}
+		return null;
+	}
+	function refresh(form) {
+		if (form._qpNonce) { return form._qpNonce; }
+		var input = nonceInput(form);
+		var idEl = form.querySelector('input[name="project_id"], input[name="job_id"]');
+		var body = new FormData();
+		body.append('action', 'qp_fresh_nonce');
+		body.append('form', input.name);
+		body.append('id', idEl ? idEl.value : '0');
+		form._qpNonce = fetch(url, { method: 'POST', body: body, credentials: 'same-origin', cache: 'no-store' })
+			.then(function (r) { return r.json(); })
+			.then(function (res) { if (res && res.success && res.data && res.data.nonce) { input.value = res.data.nonce; } })
+			.catch(function () { form._qpNonce = null; });
+		return form._qpNonce;
+	}
+	document.addEventListener('focusin', function (e) {
+		var form = e.target && e.target.closest ? e.target.closest('form') : null;
+		if (nonceInput(form)) { refresh(form); }
+	});
+	document.addEventListener('submit', function (e) {
+		var form = e.target;
+		if (!nonceInput(form) || form._qpReady) { return; }
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		var done = function () {
+			form._qpReady = true;
+			if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); }
+		};
+		var p = refresh(form);
+		(p && p.then ? p : Promise.resolve()).then(done, done);
+	}, true);
+})();
+</script>
+	<?php
+}
+add_action( 'wp_footer', 'qp_holdings_fresh_nonce_script', 99 );
