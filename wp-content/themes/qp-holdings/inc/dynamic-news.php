@@ -103,7 +103,7 @@ function qp_holdings_render_site_news_archive(int $per_page = 10): bool
 		$source_slug = function_exists('qp_holdings_translation_source_slug') ? qp_holdings_translation_source_slug($source_post) : $source_post->post_name;
 		$terms = wp_get_post_terms($source_post->ID, 'qp_news_category', array('fields' => 'slugs'));
 		if (!is_wp_error($terms) && $terms) {
-			$source_category_map[$source_slug] = array_map('strval', $terms);
+			$source_category_map[$source_slug] = qp_holdings_news_vi_slugs(array_map('strval', $terms));
 		}
 	}
 
@@ -990,7 +990,7 @@ function qp_holdings_news_post_group(int $post_id, string $taxonomy = 'qp_news_c
 	}
 
 	foreach (qp_holdings_news_category_groups() as $group) {
-		if (in_array($vi_slug, $group['slugs'], true)) {
+		if (array_intersect(qp_holdings_news_vi_slugs(array($vi_slug)), $group['slugs'])) {
 			return $group;
 		}
 	}
@@ -1380,24 +1380,139 @@ function qp_holdings_news_is_legacy_seeded_post(WP_Post $post): bool
  */
 function qp_holdings_news_category_groups(): array
 {
+	$lang = function_exists('qp_holdings_current_language') ? qp_holdings_current_language() : 'vi';
+	$out = array();
+	foreach (qp_holdings_news_groups_config() as $group) {
+		if (empty($group['enabled'])) {
+			continue;
+		}
+		$titles = (array) $group['titles'];
+		$out[] = array(
+			'key' => (string) $group['key'],
+			'title' => (string) (($titles[$lang] ?? '') !== '' ? $titles[$lang] : ($titles['vi'] ?? $group['key'])),
+			'slugs' => array_values((array) $group['slugs']),
+		);
+	}
+	return $out;
+}
+
+/**
+ * 6 nhóm mặc định theo sơ đồ "Trung tâm truyền thông" (yêu cầu 12/2026), dùng
+ * khi chưa lưu cấu hình ở Tin tức → Nhóm trên trang Tin tức.
+ *
+ * @return array<int, array{key:string, titles:array<string,string>, slugs:array<int,string>, enabled:bool}>
+ */
+function qp_holdings_news_groups_default(): array
+{
+	$g = static fn(string $key, array $titles, array $slugs): array => array('key' => $key, 'titles' => $titles, 'slugs' => $slugs, 'enabled' => true);
+
 	return array(
-		array(
-			'key' => 'tin-du-an',
-			'title' => function_exists('qp_holdings_t') ? qp_holdings_t('news_group_project') : 'Tin dự án',
-			'slugs' => array('su-kien', 'truyen-thong'),
-		),
-		array(
-			'key' => 'tin-tap-doan',
-			'title' => function_exists('qp_holdings_t') ? qp_holdings_t('news_group_corporate') : 'Tin tập đoàn',
-			'slugs' => array('nha-dau-tu', 'thi-truong'),
-		),
-		array(
-			'key' => 'thong-bao',
-			'title' => function_exists('qp_holdings_t') ? qp_holdings_t('news_group_announcements') : 'Thông báo',
-			'slugs' => array('thong-cao'),
-		),
+		$g('tin-du-an', array('vi' => 'Tin dự án', 'en' => 'Project News', 'zh' => '项目新闻'), array('su-kien', 'truyen-thong')),
+		$g('tin-doanh-nghiep', array('vi' => 'Tin doanh nghiệp', 'en' => 'Corporate News', 'zh' => '企业新闻'), array('tin-doanh-nghiep', 'nha-dau-tu', 'thi-truong', 'tin-noi-bo', 'vi-mo', 'ha-tang')),
+		$g('goc-nhin-thi-truong', array('vi' => 'Góc nhìn thị trường', 'en' => 'Market Insights', 'zh' => '市场观察'), array('goc-nhin-thi-truong')),
+		$g('tai-chinh-ir', array('vi' => 'Tài chính & IR', 'en' => 'Finance & IR', 'zh' => '财务与投资者关系'), array('tai-chinh-ir')),
+		$g('con-nguoi-cong-dong', array('vi' => 'Con người & cộng đồng', 'en' => 'People & Community', 'zh' => '人才与社区'), array('con-nguoi-cong-dong')),
+		$g('thong-bao', array('vi' => 'Thông báo chính thức', 'en' => 'Official Announcements', 'zh' => '官方公告'), array('thong-cao')),
 	);
 }
+
+/**
+ * Cấu hình nhóm (cả nhóm đang ẩn), theo thứ tự hiển thị.
+ *
+ * @return array<int, array{key:string, titles:array<string,string>, slugs:array<int,string>, enabled:bool}>
+ */
+function qp_holdings_news_groups_config(): array
+{
+	$saved = get_option('qp_news_groups');
+	if (!is_array($saved) || !$saved) {
+		return qp_holdings_news_groups_default();
+	}
+	$out = array();
+	foreach ($saved as $group) {
+		if (is_array($group) && !empty($group['key'])) {
+			$out[] = array(
+				'key' => (string) $group['key'],
+				'titles' => array_merge(array('vi' => '', 'en' => '', 'zh' => ''), (array) ($group['titles'] ?? array())),
+				'slugs' => array_values(array_map('strval', (array) ($group['slugs'] ?? array()))),
+				'enabled' => !empty($group['enabled']),
+			);
+		}
+	}
+	return $out ?: qp_holdings_news_groups_default();
+}
+
+/**
+ * Danh mục tin tức mới cho các nhóm (VI slug => tên VI/EN/ZH). Tạo một lần trên
+ * mọi môi trường (kể cả production) để biên tập viên chọn được khi đăng bài.
+ *
+ * @return array<string, array{vi:string, en:string, zh:string}>
+ */
+function qp_holdings_news_group_term_defs(): array
+{
+	return array(
+		'tin-doanh-nghiep' => array('vi' => 'Tin doanh nghiệp', 'en' => 'Corporate News', 'zh' => '企业新闻'),
+		'goc-nhin-thi-truong' => array('vi' => 'Góc nhìn thị trường', 'en' => 'Market Insights', 'zh' => '市场观察'),
+		'tai-chinh-ir' => array('vi' => 'Tài chính & IR', 'en' => 'Finance & IR', 'zh' => '财务与投资者关系'),
+		'con-nguoi-cong-dong' => array('vi' => 'Con người & cộng đồng', 'en' => 'People & Community', 'zh' => '人才与社区'),
+	);
+}
+
+/**
+ * Slug danh mục quy về bản tiếng Việt: "tai-chinh-ir-en" / "-zh" → "tai-chinh-ir".
+ * Bài tiếng Việt lỡ gắn bản EN/ZH của danh mục (dễ xảy ra khi Polylang tắt và
+ * wp-admin hiện lẫn mọi ngôn ngữ) vẫn vào đúng nhóm.
+ *
+ * @param array<int,string> $slugs
+ * @return array<int,string>
+ */
+function qp_holdings_news_vi_slugs(array $slugs): array
+{
+	$out = array();
+	foreach ($slugs as $slug) {
+		$slug = (string) $slug;
+		$out[] = $slug;
+		$base = preg_replace('/-(en|zh)$/', '', $slug);
+		if ($base !== $slug) {
+			$out[] = $base;
+		}
+	}
+	return array_values(array_unique($out));
+}
+
+function qp_holdings_ensure_news_group_terms(): void
+{
+	$flag = 'qp_holdings_news_group_terms_v2';
+	if (get_option($flag) || !taxonomy_exists('qp_news_category')) {
+		return;
+	}
+
+	$has_pll = function_exists('pll_set_term_language') && function_exists('pll_save_term_translations');
+	foreach (qp_holdings_news_group_term_defs() as $vi_slug => $names) {
+		$group = array();
+		foreach (array('vi', 'en', 'zh') as $lang) {
+			$slug = 'vi' === $lang ? $vi_slug : $vi_slug . '-' . $lang;
+			$found = get_terms(array('taxonomy' => 'qp_news_category', 'slug' => $slug, 'hide_empty' => false, 'number' => 1, 'lang' => ''));
+			if (is_array($found) && $found) {
+				$term_id = (int) $found[0]->term_id;
+			} else {
+				$r = wp_insert_term($names[$lang], 'qp_news_category', array('slug' => $slug));
+				$term_id = is_wp_error($r) ? 0 : (int) $r['term_id'];
+			}
+			if ($term_id && $has_pll) {
+				pll_set_term_language($term_id, $lang);
+			}
+			if ($term_id) {
+				$group[$lang] = $term_id;
+			}
+		}
+		if ($has_pll && count($group) > 1) {
+			pll_save_term_translations($group);
+		}
+	}
+
+	update_option($flag, 1, false);
+}
+add_action('init', 'qp_holdings_ensure_news_group_terms', 25);
 
 /**
  * Resolve a group key (?group=) to its definition, or null when unknown.
@@ -1406,6 +1521,11 @@ function qp_holdings_news_category_groups(): array
  */
 function qp_holdings_news_group_by_key(string $key): ?array
 {
+	// Link cũ "Tin tập đoàn" (?group=tin-tap-doan) trỏ sang "Tin doanh nghiệp".
+	if ('tin-tap-doan' === $key) {
+		$key = 'tin-doanh-nghiep';
+	}
+
 	foreach (qp_holdings_news_category_groups() as $group) {
 		if ($group['key'] === $key) {
 			return $group;
@@ -1423,7 +1543,7 @@ function qp_holdings_news_group_description(string $key): string
 		? qp_holdings_t('news_hero_desc')
 		: 'Cập nhật tin tức, hoạt động doanh nghiệp, thị trường và quan hệ nhà đầu tư từ QP Holdings.';
 
-	if ('tin-tap-doan' === $key && function_exists('qp_holdings_t')) {
+	if (in_array($key, array('tin-doanh-nghiep', 'tin-tap-doan'), true) && function_exists('qp_holdings_t')) {
 		return qp_holdings_t('news_group_corporate_desc');
 	}
 
@@ -1546,7 +1666,7 @@ function qp_holdings_render_news_by_category(): void
 		$source_slug = function_exists('qp_holdings_translation_source_slug') ? qp_holdings_translation_source_slug($source_post) : $source_post->post_name;
 		$terms = wp_get_post_terms($source_post->ID, 'qp_news_category', array('fields' => 'slugs'));
 		if (!is_wp_error($terms) && $terms) {
-			$source_category_map[$source_slug] = array_map('strval', $terms);
+			$source_category_map[$source_slug] = qp_holdings_news_vi_slugs(array_map('strval', $terms));
 		}
 	}
 

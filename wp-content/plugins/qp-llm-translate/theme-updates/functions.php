@@ -126,6 +126,12 @@ if ( file_exists( $qp_holdings_admin_news_category ) ) {
     require_once $qp_holdings_admin_news_category;
 }
 
+// Tin tức → Nhóm trên trang Tin tức: sắp xếp, đổi tên, chọn danh mục, ẩn/hiện từng nhóm.
+$qp_holdings_admin_news_groups = get_template_directory() . '/inc/admin-news-groups.php';
+if ( is_admin() && file_exists( $qp_holdings_admin_news_groups ) ) {
+    require_once $qp_holdings_admin_news_groups;
+}
+
 function qp_holdings_setup(): void {
     load_theme_textdomain( 'qp-holdings', get_template_directory() . '/languages' );
     add_theme_support( 'title-tag' );
